@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    /* ===== File Structure ===== */
+    "rootDir": "./src",
+    "outDir": "./dist",
+
+    /* ===== Module & Target ===== */
+    "target": "ES2020",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    /* ===== Node.js Environment ===== */
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+
+    /* ===== Output Options ===== */
+    "sourceMap": true,
+    "declaration": true,
+    "declarationMap": false,
+
+    /* ===== Strictness ===== */
+    "strict": true,
+    "noImplicitAny": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+
+    /* ===== Misc ===== */
+    "skipLibCheck": true,
+    "isolatedModules": true,
+
+    /* >>> เพิ่มตรงนี้ เพื่อให้ TS มองเห็น type ใน src/types <<< */
+    "typeRoots": ["./node_modules/@types", "./src/types"]
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

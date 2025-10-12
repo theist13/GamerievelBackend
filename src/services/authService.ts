@@ -1,0 +1,47 @@
+import {
+  createUser,
+  findByUsername,
+  touchLogin,
+  getItemIdByCode,
+  addInventoryQuantity,
+  listUserInventory,
+  type UserInventoryRow,
+} from "../repositories/userRepository.js";
+import { type User } from "../types/User.js";
+import { BadRequest } from "../utils/httpErrors.js";
+
+const STARTER_TICKET_CODE = "TICKET_STD";
+const STARTER_TICKET_QTY  = 10;
+
+type AuthUserLite = { id: number; username: string };
+
+export interface AuthResult {
+  user: AuthUserLite;              // คืนเฉพาะ id + username
+  items: UserInventoryRow[];       // [{ item_id, quantity }]
+}
+
+export async function loginOrRegister(username: string): Promise<AuthResult> {
+  const name = username?.trim();
+  if (!name) throw BadRequest("username required");
+
+  let user: User | null = await findByUsername(name);
+
+  if (!user) {
+    user = await createUser(name);
+
+    const ticketItemId = await getItemIdByCode(STARTER_TICKET_CODE);
+    if (ticketItemId == null) {
+      throw BadRequest(`starter ticket not found: code=${STARTER_TICKET_CODE}. Seed items first.`);
+    }
+    await addInventoryQuantity(user.id, ticketItemId, STARTER_TICKET_QTY);
+  } else {
+    await touchLogin(user.id);
+  }
+
+  const items = await listUserInventory(user.id);
+
+  // ตัดเหลือแค่ id และ username
+  const userLite: AuthUserLite = { id: user.id, username: user.username };
+
+  return { user: userLite, items };
+}
