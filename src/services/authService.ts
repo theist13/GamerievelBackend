@@ -10,14 +10,17 @@ import {
 import { type User } from "../types/User.js";
 import { BadRequest } from "../utils/httpErrors.js";
 
+import { issueTokenForUser } from "../sockets/tokenStore.js";
+
 const STARTER_TICKET_CODE = "TICKET_STD";
-const STARTER_TICKET_QTY  = 10;
+const STARTER_TICKET_QTY = 10;
 
 type AuthUserLite = { id: number; username: string };
 
 export interface AuthResult {
-  user: AuthUserLite;              // คืนเฉพาะ id + username
-  items: UserInventoryRow[];       // [{ item_id, quantity }]
+  user: AuthUserLite;          
+  items: UserInventoryRow[];
+  socketToken: String     
 }
 
 export async function loginOrRegister(username: string): Promise<AuthResult> {
@@ -43,5 +46,7 @@ export async function loginOrRegister(username: string): Promise<AuthResult> {
   // ตัดเหลือแค่ id และ username
   const userLite: AuthUserLite = { id: user.id, username: user.username };
 
-  return { user: userLite, items };
+  const socketToken = issueTokenForUser(user.id);
+
+  return { user: { id: user.id, username: user.username }, items, socketToken };
 }

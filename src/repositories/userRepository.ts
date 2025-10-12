@@ -29,11 +29,26 @@ export async function getItemIdByCode(code: string): Promise<number | null> {
 }
 
 export async function addInventoryQuantity(userId: number, itemId: number, delta: number): Promise<void> {
+  if (delta === 0) return;
+
+  if (delta < 0) {
+    // ลดของ: อัปเดตอย่างเดียว ป้องกันการ INSERT ค่า negative ใส่คอลัมน์ UNSIGNED
+    await query(
+      `UPDATE user_inventory
+         SET quantity  = GREATEST(0, quantity + ?),
+             updated_at = NOW()
+       WHERE user_id = ? AND item_id = ?`,
+      [delta, userId, itemId]
+    );
+    return;
+  }
+
+  // เพิ่มของ: insert หรือบวกทับได้เลย
   await query(
     `INSERT INTO user_inventory (user_id, item_id, quantity, updated_at)
-     VALUES (?, ?, GREATEST(0, ?), NOW())
+     VALUES (?, ?, ?, NOW())
      ON DUPLICATE KEY UPDATE
-       quantity = GREATEST(0, quantity + VALUES(quantity)),
+       quantity  = GREATEST(0, quantity + VALUES(quantity)),
        updated_at = NOW()`,
     [userId, itemId, delta]
   );
@@ -53,16 +68,12 @@ export async function listUserInventory(userId: number): Promise<UserInventoryRo
   return rows;
 }
 
-
-
-/* ====== items lite for return payload ====== */
-export type ItemLite = { code: string; name: string; rarity: number; item_type: string };
-
-export async function listAllItemsLite(): Promise<ItemLite[]> {
-  const rows = await query<ItemLite>(
-    `SELECT code, name, rarity, item_type
-     FROM items
-     ORDER BY id ASC`
+export async function getUsernameById(userId: number): Promise<string | null> {
+  const rows = await query<{ username: string }>(
+    `SELECT username FROM users WHERE id = ? LIMIT 1`,
+    [userId]
   );
-  return rows;
+  return rows[0]?.username ?? null;
 }
+
+
