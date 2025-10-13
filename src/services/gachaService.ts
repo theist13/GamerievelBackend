@@ -3,7 +3,6 @@ import { query } from "../db/index.js";
 import { addInventoryQuantity, getItemIdByCode } from "../repositories/userRepository.js";
 import { listUserInventory, type UserInventoryRow } from "../repositories/userRepository.js";
 
-// ===== Config แบบมินิมอลตามโจทย์ =====
 const TICKET_CODE = "TICKET_STD";
 // อัตราส่วนตามที่ให้มา: A=10, B=15, C=20, D=25, E=30
 // map เข้ากับ rarity: A=5, B=4, C=3, D=2, E=1
@@ -16,8 +15,8 @@ const RARITY_WEIGHTS: Record<number, number> = {
 };
 
 type PullResult = {
-    newItems: number[];              // ไอเท็มที่เพิ่งสุ่มได้ (เฉพาะ id)
-    currentItems: UserInventoryRow[]; // inventory ปัจจุบันหลังอัปเดตแล้ว
+    newItems: number[];           
+    currentItems: UserInventoryRow[]; 
 };
 
 // ===== helpers =====
@@ -47,7 +46,6 @@ async function listItemIdsGroupedByRarity(): Promise<Map<number, number[]>> {
 }
 
 function pickRarityByWeight(itemsByRarity: Map<number, number[]>): number {
-    // รวมเฉพาะ rarity ที่ "มีของจริง" ในพูล
     const entries = Object.entries(RARITY_WEIGHTS)
         .map(([rar, w]) => ({ rarity: Number(rar), weight: w }))
         .filter(({ rarity }) => (itemsByRarity.get(rarity)?.length ?? 0) > 0);
@@ -71,12 +69,6 @@ export async function pullGacha(userId: number, count: 1 | 10): Promise<PullResu
         throw Object.assign(new Error("count must be 1 or 10"), { status: 400 });
     }
 
-    // TODO(socket.io): ตรวจสอบว่า user นี้ "ล็อกอินผ่าน socket แล้ว" (auth ใน socket)
-    // ตัวอย่าง:
-    // const isOnline = io.sockets.adapter.rooms.has(`user:${userId}`);
-    // if (!isOnline) throw { status: 401, message: "user not connected" };
-
-    // เตรียมข้อมูลตู้
     const ticketId = await getItemIdByCode(TICKET_CODE);
     if (ticketId == null) throw Object.assign(new Error("starter ticket item missing"), { status: 500 });
 
@@ -86,20 +78,16 @@ export async function pullGacha(userId: number, count: 1 | 10): Promise<PullResu
     }
 
     const itemsByRarity = await listItemIdsGroupedByRarity();
-    // ป้องกันกรณีพูลว่าง
     const totalPoolSize = Array.from(itemsByRarity.values()).reduce((s, a) => s + a.length, 0);
     if (totalPoolSize === 0) {
         throw Object.assign(new Error("gacha pool is empty"), { status: 500 });
     }
 
-    // เริ่มสุ่ม + บันทึก
     const awardedItemIds: number[] = [];
 
-    // เริ่มทรานแซกชัน (กันจำนวนตั๋วติดลบ/ความไม่สอดคล้อง)
     await query(`START TRANSACTION`);
 
     try {
-        // หักตั๋วก่อน
         await addInventoryQuantity(userId, ticketId, -count);
 
         for (let i = 0; i < count; i++) {
@@ -107,12 +95,10 @@ export async function pullGacha(userId: number, count: 1 | 10): Promise<PullResu
             const pool = itemsByRarity.get(rarity)!;
             const itemId = pickOne(pool);
 
-            // บันทึกลงคลัง
             await addInventoryQuantity(userId, itemId, 1);
             awardedItemIds.push(itemId);
 
-            // TODO(socket.io): ถ้า rarity == 5 (ระดับ A) ให้ประกาศ broadcast ไปทุก client
-            // io.emit("gacha:announce", { userId, itemId, rarity });
+
         }
 
         await query(`COMMIT`);
