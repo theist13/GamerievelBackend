@@ -9,5 +9,3 @@ export const getItemsMaster: Handler = async (_req, res, next) => {
   } catch (e) { next(e); }
 };
 
-// routes
-// router.get("/items", getItemsMaster);
