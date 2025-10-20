@@ -1,22 +1,25 @@
 // src/services/gachaService.ts
 import { query } from "../db/index.js";
-import { addInventoryQuantity, getItemIdByCode } from "../repositories/userRepository.js";
+import { addGaranteeGacha, addInventoryQuantity, getCurrentGaranteeLeft, getItemIdByCode, resetGaranteeGacha } from "../repositories/userRepository.js";
 import { listUserInventory, type UserInventoryRow } from "../repositories/userRepository.js";
 
 const TICKET_CODE = "TICKET_STD";
-// อัตราส่วนตามที่ให้มา: A=10, B=15, C=20, D=25, E=30
-// map เข้ากับ rarity: A=5, B=4, C=3, D=2, E=1
+
+// อัตราส่วนเก่า: A=10, B=15, C=20, D=25, E=30
+// อัตราส่วนใหม่: A=5, B=15, C=20, D=25, E=35
+
 const RARITY_WEIGHTS: Record<number, number> = {
-    5: 10,
+    5: 5,
     4: 15,
     3: 20,
     2: 25,
-    1: 30,
+    1: 35,
 };
 
 type PullResult = {
-    newItems: number[];           
-    currentItems: UserInventoryRow[]; 
+    newItems: number[];
+    currentItems: UserInventoryRow[];
+    garanteeLeft: Number;
 };
 
 // ===== helpers =====
@@ -91,10 +94,17 @@ export async function pullGacha(userId: number, count: 1 | 10): Promise<PullResu
         await addInventoryQuantity(userId, ticketId, -count);
 
         for (let i = 0; i < count; i++) {
-            const rarity = pickRarityByWeight(itemsByRarity);
+            const left = await getCurrentGaranteeLeft(userId);
+            const rarity = left === 0 ? 5 : pickRarityByWeight(itemsByRarity);
+
+            if (rarity === 5) {
+                await resetGaranteeGacha(userId);
+            } else {
+                await addGaranteeGacha(userId);
+            }
+
             const pool = itemsByRarity.get(rarity)!;
             const itemId = pickOne(pool);
-
             await addInventoryQuantity(userId, itemId, 1);
             awardedItemIds.push(itemId);
 
@@ -108,5 +118,6 @@ export async function pullGacha(userId: number, count: 1 | 10): Promise<PullResu
     }
 
     const currentItems = await listUserInventory(userId);
-    return { newItems: awardedItemIds, currentItems };
+    const garanteeLeft = await getCurrentGaranteeLeft(userId);
+    return { newItems: awardedItemIds, currentItems, garanteeLeft };
 }
