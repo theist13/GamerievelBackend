@@ -1,6 +1,7 @@
 import { query } from "../db/index.js";
 import { User } from "../types/User.js";
 
+const MAX_GARANTEE = 20;
 
 export async function findByUsername(username: string): Promise<User | null> {
   const rows = await query<User>(`SELECT * FROM users WHERE username = ? LIMIT 1`, [username]);
@@ -54,7 +55,34 @@ export async function addInventoryQuantity(userId: number, itemId: number, delta
   );
 }
 
-/** ===== user inventory for return payload ===== */
+export async function addGaranteeGacha(userId: number){
+  const addAmount = 1;
+  await query(
+    `INSERT INTO garuntee_item (id,count)
+     VALUES (?,?)
+    ON DUPLICATE KEY UPDATE
+    count =  GREATEST(0, count + VALUES(count))
+    `,
+    [userId , addAmount]
+  )
+}
+
+export async function getCurrentGaranteeLeft(userId : number){
+  const rows = await query(
+    `SELECT count
+     FROM garuntee_item
+     WHERE id = ?
+    `,
+    [userId]
+  )
+  const gtLeft = MAX_GARANTEE - rows[0].count;
+  return gtLeft;
+}
+
+export async function resetGaranteeGacha(userId: number): Promise<void> {
+  await query("UPDATE garuntee_item SET count = 0 WHERE id = ?", [userId]);
+}
+
 export type UserInventoryRow = { item_id: number; quantity: number };
 
 export async function listUserInventory(userId: number): Promise<UserInventoryRow[]> {
